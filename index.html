@@ -77,6 +77,18 @@
       border-color: var(--red);
     }
 
+    button.azan-on {
+      background: #2e0707;
+      border-color: var(--red);
+      box-shadow: 0 0 10px rgba(255, 42, 42, 0.35);
+    }
+
+    button.recording {
+      background: #ff2a2a;
+      color: #000000;
+      border-color: #ff2a2a;
+    }
+
     .clock-hero {
       text-align: center;
       padding: 24px 8px 16px;
@@ -181,7 +193,7 @@
 
     .toast.show { opacity: 1; }
 
-    /* Location Modal */
+    /* Modals */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -244,6 +256,17 @@
       flex-wrap: wrap;
       margin-top: 12px;
     }
+
+    .status-box {
+      font-size: 12px;
+      color: #d65a5a;
+      background: #000;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -253,6 +276,8 @@
       <div class="loc-sub" id="locSub">Fiqh: Shafi (Asar/Isha Hanafi omitted)</div>
     </div>
     <div class="controls">
+      <button type="button" id="azanToggleBtn">Azan: OFF</button>
+      <button type="button" id="azanSetupBtn">Azan Audio</button>
       <button type="button" id="fmtBtn">12H / 24H</button>
       <button type="button" id="shareBtn">Share Link</button>
       <button type="button" id="locBtn">Location</button>
@@ -305,7 +330,29 @@
     </div>
   </div>
 
+  <!-- Azan Audio Modal -->
+  <div class="modal-backdrop" id="azanModal">
+    <div class="modal">
+      <h3>Azan Audio (15 Sec Max)</h3>
+      <div class="status-box" id="azanStatusText">Current: Default chime (15s)</div>
+
+      <div class="field">
+        <label for="azanFileInput">Upload Recorded Azan (MP3 / WAV / M4A / OGG)</label>
+        <input type="file" id="azanFileInput" accept="audio/*" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="recAzanBtn">Record Azan (15s)</button>
+        <button type="button" id="testAzanBtn">Test Play (15s)</button>
+        <button type="button" id="stopAzanBtn">Stop</button>
+        <button type="button" id="resetAzanBtn">Use Default</button>
+        <button type="button" id="closeAzanBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Link copied</div>
+  <audio id="azanAudioEl" preload="auto"></audio>
 
   <script>
     // Order: [Fajr, SunRise, Zuhr, Asar, Magrib, Isha] in 24h "HH:MM" (Shafi Fiqh; Hanafi Asar/Isha omitted).
@@ -337,8 +384,12 @@
       { key: "Isha", label: "Isha" }
     ];
 
+    const AZAN_DURATION_MS = 15000;
     const DEFAULT_LOC = { name: "Kasaragod", lat: 12.50, lon: 74.99, heightM: 0 };
     const STORAGE_KEY = "prayer_clock_loc_v1";
+    const AZAN_ENABLED_KEY = "prayer_clock_azan_on_v1";
+    const AZAN_AUDIO_KEY = "prayer_clock_azan_audio_v1";
+    const AZAN_NAME_KEY = "prayer_clock_azan_name_v1";
 
     function loadLoc() {
       try {
@@ -368,8 +419,17 @@
       loc: loadLoc(),
       use12h: true,
       timings: null,
-      source: "Loading..."
+      source: "Loading...",
+      azanEnabled: localStorage.getItem(AZAN_ENABLED_KEY) === "1",
+      lastAzanKey: ""
     };
+
+    let azanStopTimer = null;
+    let defaultChimeCtx = null;
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recStream = null;
+    let recStopTimer = null;
 
     function saveLoc(loc, syncUrl) {
       if (syncUrl === undefined) syncUrl = true;
@@ -391,7 +451,100 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2000);
+      window._toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2200);
+    }
+
+    function updateAzanToggleUI() {
+      const btn = document.getElementById("azanToggleBtn");
+      btn.textContent = state.azanEnabled ? "Azan: ON" : "Azan: OFF";
+      btn.classList.toggle("azan-on", state.azanEnabled);
+    }
+
+    function updateAzanStatusUI() {
+      const name = localStorage.getItem(AZAN_NAME_KEY);
+      const hasCustom = !!localStorage.getItem(AZAN_AUDIO_KEY);
+      document.getElementById("azanStatusText").textContent = hasCustom
+        ? "Current: " + (name || "Custom Azan") + " (plays up to 15s)"
+        : "Current: Default chime (15s)";
+    }
+
+    function stopAzanPlayback() {
+      clearTimeout(azanStopTimer);
+      azanStopTimer = null;
+      const audioEl = document.getElementById("azanAudioEl");
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      }
+      if (defaultChimeCtx) {
+        try { defaultChimeCtx.close(); } catch (_) {}
+        defaultChimeCtx = null;
+      }
+    }
+
+    function playDefaultChime15s() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        showToast("Audio not supported in this browser");
+        return;
+      }
+      defaultChimeCtx = new AudioCtx();
+      const notes = [440, 523.25, 587.33, 523.25, 440];
+      const now = defaultChimeCtx.currentTime;
+      for (let i = 0; i < 5; i++) {
+        const osc = defaultChimeCtx.createOscillator();
+        const gain = defaultChimeCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(notes[i], now + i * 3);
+        gain.gain.setValueAtTime(0.001, now + i * 3);
+        gain.gain.exponentialRampToValueAtTime(0.25, now + i * 3 + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 3 + 2.8);
+        osc.connect(gain);
+        gain.connect(defaultChimeCtx.destination);
+        osc.start(now + i * 3);
+        osc.stop(now + i * 3 + 2.9);
+      }
+      azanStopTimer = setTimeout(stopAzanPlayback, AZAN_DURATION_MS);
+    }
+
+    function playAzan15s(label) {
+      stopAzanPlayback();
+      const customDataUrl = localStorage.getItem(AZAN_AUDIO_KEY);
+      if (label) showToast("Azan: " + label + " (15s)");
+
+      if (customDataUrl) {
+        const audioEl = document.getElementById("azanAudioEl");
+        audioEl.src = customDataUrl;
+        audioEl.currentTime = 0;
+        const p = audioEl.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(function () {
+            showToast("Tap screen once to allow audio");
+          });
+        }
+        azanStopTimer = setTimeout(stopAzanPlayback, AZAN_DURATION_MS);
+      } else {
+        playDefaultChime15s();
+      }
+    }
+
+    function checkAndTriggerAzan(now) {
+      if (!state.azanEnabled || !state.timings) return;
+      const curHHMM = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      const dayKey = now.getFullYear() + "-" + (now.getMonth() + 1) + "-" + now.getDate();
+
+      for (let i = 0; i < PRAYER_KEYS.length; i++) {
+        const p = PRAYER_KEYS[i];
+        if (p.key === "SunRise") continue;
+        if (state.timings[p.key] === curHHMM) {
+          const triggerKey = dayKey + "|" + p.key + "|" + curHHMM;
+          if (state.lastAzanKey !== triggerKey) {
+            state.lastAzanKey = triggerKey;
+            playAzan15s(p.label);
+          }
+          break;
+        }
+      }
     }
 
     function isKasaragodChart(loc) {
@@ -551,21 +704,133 @@
       } else {
         document.getElementById("countdownLine").textContent = "Next: Fajr (tomorrow)";
       }
+
+      checkAndTriggerAzan(now);
     }
 
-    const modal = document.getElementById("locModal");
+    // Azan Toggle & Modal
+    document.getElementById("azanToggleBtn").onclick = function () {
+      state.azanEnabled = !state.azanEnabled;
+      localStorage.setItem(AZAN_ENABLED_KEY, state.azanEnabled ? "1" : "0");
+      updateAzanToggleUI();
+      if (state.azanEnabled) {
+        showToast("Azan enabled (15s at prayer time)");
+      } else {
+        stopAzanPlayback();
+        showToast("Azan muted");
+      }
+    };
+
+    const azanModal = document.getElementById("azanModal");
+    document.getElementById("azanSetupBtn").onclick = function () {
+      updateAzanStatusUI();
+      azanModal.classList.add("open");
+    };
+    document.getElementById("closeAzanBtn").onclick = function () {
+      azanModal.classList.remove("open");
+    };
+    document.getElementById("testAzanBtn").onclick = function () {
+      playAzan15s("Test Preview");
+    };
+    document.getElementById("stopAzanBtn").onclick = function () {
+      stopAzanPlayback();
+      showToast("Azan stopped");
+    };
+    document.getElementById("resetAzanBtn").onclick = function () {
+      localStorage.removeItem(AZAN_AUDIO_KEY);
+      localStorage.removeItem(AZAN_NAME_KEY);
+      updateAzanStatusUI();
+      showToast("Reset to default 15s chime");
+    };
+
+    document.getElementById("azanFileInput").onchange = function (ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        alert("Please choose a smaller audio file (under 3 MB) so it saves in browser storage.");
+        ev.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          localStorage.setItem(AZAN_AUDIO_KEY, reader.result);
+          localStorage.setItem(AZAN_NAME_KEY, file.name);
+          updateAzanStatusUI();
+          showToast("Uploaded Azan saved (15s playback)");
+        } catch (err) {
+          alert("Storage full — use a shorter/smaller audio clip.");
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById("recAzanBtn").onclick = async function () {
+      const btn = document.getElementById("recAzanBtn");
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        clearTimeout(recStopTimer);
+        mediaRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone recording not supported in this browser.");
+        return;
+      }
+      try {
+        recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        mediaRecorder = new MediaRecorder(recStream);
+        mediaRecorder.ondataavailable = function (e) {
+          if (e.data && e.data.size > 0) recChunks.push(e.data);
+        };
+        mediaRecorder.onstop = function () {
+          clearTimeout(recStopTimer);
+          btn.textContent = "Record Azan (15s)";
+          btn.classList.remove("recording");
+          if (recStream) {
+            recStream.getTracks().forEach(function (t) { t.stop(); });
+            recStream = null;
+          }
+          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          if (!blob.size) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            try {
+              localStorage.setItem(AZAN_AUDIO_KEY, reader.result);
+              localStorage.setItem(AZAN_NAME_KEY, "Recorded Azan (15s)");
+              updateAzanStatusUI();
+              showToast("Recorded Azan saved");
+            } catch (err) {
+              alert("Could not save recording in browser storage.");
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        btn.textContent = "Stop Recording (15s)";
+        btn.classList.add("recording");
+        recStopTimer = setTimeout(function () {
+          if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+        }, AZAN_DURATION_MS);
+      } catch (err) {
+        alert("Microphone permission error: " + (err.message || err));
+      }
+    };
+
+    // Location Modal
+    const locModal = document.getElementById("locModal");
     document.getElementById("locBtn").onclick = function () {
       document.getElementById("locName").value = state.loc.name;
       document.getElementById("locLat").value = state.loc.lat;
       document.getElementById("locLon").value = state.loc.lon;
       document.getElementById("locHeight").value = state.loc.heightM || 0;
-      modal.classList.add("open");
+      locModal.classList.add("open");
     };
-    document.getElementById("closeLocBtn").onclick = function () { modal.classList.remove("open"); };
+    document.getElementById("closeLocBtn").onclick = function () { locModal.classList.remove("open"); };
     document.getElementById("kasaragodBtn").onclick = function () {
       state.loc = Object.assign({}, DEFAULT_LOC);
       saveLoc(state.loc, true);
-      modal.classList.remove("open");
+      locModal.classList.remove("open");
       fetchTimings();
     };
     document.getElementById("gpsBtn").onclick = function () {
@@ -589,7 +854,7 @@
       if (Number.isNaN(lat) || Number.isNaN(lon)) return alert("Enter valid latitude and longitude");
       state.loc = { name: name, lat: lat, lon: lon, heightM: heightM };
       saveLoc(state.loc, true);
-      modal.classList.remove("open");
+      locModal.classList.remove("open");
       fetchTimings();
     };
     document.getElementById("fmtBtn").onclick = function () {
@@ -608,6 +873,8 @@
       }
     };
 
+    updateAzanToggleUI();
+    updateAzanStatusUI();
     renderCards();
     tick();
     fetchTimings();
