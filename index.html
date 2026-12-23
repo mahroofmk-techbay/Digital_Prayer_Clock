@@ -2,641 +2,575 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Digital Prayer Times Clock</title>
-  <!-- Load Tailwind CSS for responsive layout -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Load Google Fonts: Orbitron & Share Tech Mono for LED aesthetic, Inter for crisp labels -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#000000" />
+  <title>Prayer Clock — Kasaragod (Shafi Fiqh)</title>
   <style>
     :root {
-      --led-red: #ff1e1e;
-      --led-red-dim: #5c0a0a;
-      --led-glow: 0 0 12px rgba(255, 30, 30, 0.75), 0 0 28px rgba(255, 30, 30, 0.35);
-      --led-glow-strong: 0 0 14px rgba(255, 30, 30, 0.95), 0 0 34px rgba(255, 30, 30, 0.65);
+      --bg: #000000;
+      --panel: #0a0a0a;
+      --border: #260707;
+      --red: #ff2a2a;
+      --red-glow: 0 0 18px rgba(255, 42, 42, 0.55);
+      --muted: #8c4a4a;
+      --active-bg: #1e0505;
+      --active-border: #ff3b3b;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body {
-      background-color: #000000;
-      color: var(--led-red);
-      font-family: 'Inter', sans-serif;
-      margin: 0;
-      padding: 0;
+    body {
+      background: var(--bg);
+      color: var(--red);
+      font-family: "Courier New", Courier, monospace;
       min-height: 100vh;
-      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
     }
 
-    /* Digital LED Typography */
-    .led-font {
-      font-family: 'Orbitron', 'Share Tech Mono', monospace;
-      color: var(--led-red);
-      text-shadow: var(--led-glow);
-      font-variant-numeric: tabular-nums;
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
     }
 
-    .led-mono {
-      font-family: 'Share Tech Mono', monospace;
-      color: var(--led-red);
-      text-shadow: 0 0 8px rgba(255, 30, 30, 0.55);
-      font-variant-numeric: tabular-nums;
+    .loc-title {
+      font-size: 15px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-shadow: var(--red-glow);
     }
 
-    /* Active / Next Upcoming Prayer Card Glow */
-    .prayer-card {
-      background: #060000;
-      border: 1px solid #2b0606;
-      transition: all 0.3s ease;
+    .loc-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
     }
 
-    .prayer-card.next-prayer {
-      background: #140202;
-      border: 1.5px solid var(--led-red);
-      box-shadow: 0 0 18px rgba(255, 30, 30, 0.35), inset 0 0 16px rgba(255, 30, 30, 0.12);
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    .prayer-card.next-prayer .prayer-time {
-      text-shadow: var(--led-glow-strong);
+    button {
+      background: #140303;
+      color: var(--red);
+      border: 1px solid #6b1414;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 4px;
     }
 
-    /* Subtle pulse for live clock colon & active badge */
-    @keyframes ledPulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
+    button:hover {
+      background: #290606;
+      border-color: var(--red);
     }
 
-    .blink-colon {
-      animation: ledPulse 1s infinite steps(1, end);
+    .clock-hero {
+      text-align: center;
+      padding: 24px 8px 16px;
     }
 
-    .pulse-dot {
-      animation: ledPulse 1.6s infinite ease-in-out;
+    .live-clock {
+      font-size: clamp(54px, 14vw, 118px);
+      font-weight: bold;
+      letter-spacing: 4px;
+      line-height: 1;
+      text-shadow: var(--red-glow);
     }
 
-    /* Modal styling */
+    .date-line {
+      margin-top: 10px;
+      font-size: clamp(14px, 3vw, 20px);
+      color: #d65a5a;
+    }
+
+    .countdown-line {
+      margin-top: 8px;
+      font-size: clamp(14px, 2.8vw, 18px);
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 12px 0 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 14px;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .card.next {
+      background: var(--active-bg);
+      border-color: var(--active-border);
+      box-shadow: inset 0 0 16px rgba(255, 42, 42, 0.22);
+    }
+
+    .prayer-name {
+      font-size: 15px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #d96b6b;
+      margin-bottom: 8px;
+    }
+
+    .prayer-time {
+      font-size: clamp(28px, 6vw, 42px);
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-shadow: var(--red-glow);
+    }
+
+    .badge {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      min-height: 14px;
+    }
+
+    .card.next .badge {
+      color: var(--red);
+      font-weight: bold;
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1d0404;
+      color: var(--red);
+      border: 1px solid var(--red);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 100;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* Location Modal */
     .modal-backdrop {
-      background: rgba(0, 0, 0, 0.88);
-      backdrop-filter: blur(6px);
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: #0c0202;
+      border: 1px solid var(--red);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .modal h3 {
+      margin-bottom: 12px;
+      font-size: 16px;
+      text-transform: uppercase;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      background: #000;
+      color: var(--red);
+      border: 1px solid #6b1414;
+      padding: 9px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      border-radius: 4px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
     }
   </style>
 </head>
-<body class="bg-black text-red-500 min-h-screen flex flex-col justify-between p-3 sm:p-5 md:p-6">
+<body>
+  <header class="top-bar">
+    <div>
+      <div class="loc-title" id="locTitle">Kasaragod (12.50, 74.99)</div>
+      <div class="loc-sub" id="locSub">Fiqh: Shafi (Asar/Isha Hanafi omitted)</div>
+    </div>
+    <div class="controls">
+      <button type="button" id="fmtBtn">12H / 24H</button>
+      <button type="button" id="shareBtn">Share Link</button>
+      <button type="button" id="locBtn">Location</button>
+    </div>
+  </header>
 
-  <!-- MAIN CONTAINER -->
-  <div class="w-full max-w-4xl mx-auto flex flex-col gap-4 sm:gap-5 flex-1">
-
-    <!-- 1. TOP BAR: Date (Gregorian + Hijri), Current Location, Location Button -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-red-950/80 pb-3">
-      <div class="flex flex-col gap-0.5">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600 pulse-dot shadow-[0_0_8px_#ff1e1e]"></span>
-          <span id="location-display" class="text-sm sm:text-base font-semibold tracking-wide text-red-400">
-            Kasaragod, Kerala, India
-          </span>
-          <span class="text-[11px] uppercase tracking-widest px-2 py-0.5 rounded-full border border-red-900 text-red-500/90 bg-red-950/30">
-            Shafi Fiqh
-          </span>
-        </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs sm:text-sm text-red-500/75 mt-0.5">
-          <span id="gregorian-date">Loading date...</span>
-          <span class="hidden sm:inline text-red-900">|</span>
-          <span id="hijri-date" class="text-red-400/90">Hijri: --</span>
-        </div>
-      </div>
-
-      <!-- Location Button -->
-      <button
-        type="button"
-        id="open-location-btn"
-        onclick="openLocationModal()"
-        class="self-start sm:self-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/50 active:scale-95 border border-red-700/80 text-red-300 text-sm font-semibold tracking-wide transition shadow-[0_0_12px_rgba(255,30,30,0.2)] cursor-pointer"
-      >
-        <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z" />
-          <circle cx="12" cy="11" r="2.5" />
-        </svg>
-        <span>Location</span>
-      </button>
-    </header>
-
-    <!-- 2. LARGE LIVE DIGITAL CLOCK & NEXT PRAYER COUNTDOWN -->
-    <section class="flex flex-col items-center justify-center py-4 sm:py-6 rounded-2xl border border-red-950 bg-[#050000] shadow-[0_0_30px_rgba(255,30,30,0.08)]">
-      <!-- Live Time -->
-      <div class="flex items-baseline justify-center gap-1.5 sm:gap-3 select-none">
-        <span id="clock-hh" class="led-font text-5xl sm:text-7xl md:text-8xl font-black tracking-wider">12</span>
-        <span class="led-font text-4xl sm:text-6xl md:text-7xl font-black blink-colon">:</span>
-        <span id="clock-mm" class="led-font text-5xl sm:text-7xl md:text-8xl font-black tracking-wider">00</span>
-        <div class="flex flex-col items-start justify-end ml-1 sm:ml-2 pb-1">
-          <span id="clock-ampm" class="led-mono text-base sm:text-2xl font-bold tracking-widest text-red-500">AM</span>
-          <span id="clock-ss" class="led-mono text-xl sm:text-3xl font-bold tracking-wider">00</span>
-        </div>
-      </div>
-
-      <!-- Countdown to Next Prayer -->
-      <div class="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-red-900/80 bg-red-950/25">
-        <span class="text-xs sm:text-sm uppercase tracking-widest text-red-400/85">Next:</span>
-        <span id="next-prayer-name" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-red-400">--</span>
-        <span class="text-red-900">•</span>
-        <span id="next-prayer-countdown" class="led-mono text-sm sm:text-base font-bold tracking-wider">--:--:--</span>
-      </div>
+  <main>
+    <section class="clock-hero">
+      <div class="live-clock" id="liveClock">00:00:00</div>
+      <div class="date-line" id="dateLine">Loading date...</div>
+      <div class="countdown-line" id="countdownLine">Next prayer: --</div>
     </section>
 
-    <!-- 3. PRAYER TIMINGS GRID (All 6 timings in bold red digital font) -->
-    <main class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4" id="prayers-grid">
-      <!-- Fajr -->
-      <div id="card-Fajr" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">Fajr</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
+    <section class="grid" id="prayerGrid"></section>
+  </main>
+
+  <footer class="footer">
+    <span id="sourceInfo">Source: Kasaragod Chart (Shafi)</span>
+    <span id="noteInfo">Height correction: 0m (0.0 min)</span>
+  </footer>
+
+  <!-- Location Modal -->
+  <div class="modal-backdrop" id="locModal">
+    <div class="modal">
+      <h3>Set Location</h3>
+      <div class="field">
+        <label for="locName">Location Name</label>
+        <input type="text" id="locName" placeholder="e.g. Kasaragod" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label for="locLat">Latitude</label>
+          <input type="number" step="any" id="locLat" placeholder="12.50" />
         </div>
-        <div id="time-Fajr" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-
-      <!-- SunRise -->
-      <div id="card-SunRise" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">SunRise</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
-        </div>
-        <div id="time-SunRise" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-
-      <!-- Zuhr -->
-      <div id="card-Zuhr" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">Zuhr</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
-        </div>
-        <div id="time-Zuhr" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-
-      <!-- Asar -->
-      <div id="card-Asar" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">Asar</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
-        </div>
-        <div id="time-Asar" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-
-      <!-- Magrib -->
-      <div id="card-Magrib" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">Magrib</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
-        </div>
-        <div id="time-Magrib" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-
-      <!-- Isha -->
-      <div id="card-Isha" class="prayer-card rounded-2xl p-4 sm:p-5 flex sm:flex-col items-center justify-between gap-1">
-        <div class="flex items-center gap-2.5 sm:w-full sm:justify-between">
-          <span class="text-lg sm:text-xl font-bold uppercase tracking-widest text-red-400">Isha</span>
-          <span class="next-badge hidden text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-600 text-black">Next</span>
-        </div>
-        <div id="time-Isha" class="prayer-time led-font text-3xl sm:text-4xl font-bold tracking-wider">--:--</div>
-      </div>
-    </main>
-
-    <!-- STATUS / FOOTER -->
-    <footer class="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] sm:text-xs text-red-600/80 pt-2 border-t border-red-950/70">
-      <div id="status-msg">Shafi Fiqh (Asr shadow factor 1) • Method: MWL</div>
-      <div id="coords-display" class="led-mono text-[11px] text-red-700">12.4996° N, 74.9869° E</div>
-    </footer>
-  </div>
-
-  <!-- LOCATION MODAL -->
-  <div id="location-modal" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-[#090101] border border-red-800 rounded-2xl p-5 shadow-[0_0_40px_rgba(255,30,30,0.28)]">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-bold text-red-400 tracking-wide">Set Location</h2>
-        <button
-          type="button"
-          onclick="closeLocationModal()"
-          class="p-1.5 rounded-lg text-red-500 hover:bg-red-950/60 transition cursor-pointer"
-          aria-label="Close"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Option 1: GPS -->
-      <button
-        type="button"
-        onclick="useCurrentGPS()"
-        class="w-full flex items-center justify-center gap-2 py-3 px-4 mb-4 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-black font-bold text-sm tracking-wide transition cursor-pointer"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3M2 12h3m14 0h3m-6 0a4 4 0 11-8 0 4 4 0 018 0z" />
-        </svg>
-        <span>Use My Current GPS Location</span>
-      </button>
-
-      <!-- Option 2: City Search -->
-      <div class="mb-4">
-        <label for="city-input" class="block text-xs uppercase tracking-wider text-red-400/90 mb-1.5">Search City / Place</label>
-        <div class="flex gap-2">
-          <input
-            type="text"
-            id="city-input"
-            placeholder="e.g. Kasaragod, Kerala, India"
-            class="flex-1 px-3 py-2.5 rounded-xl bg-black border border-red-900 focus:border-red-500 outline-none text-red-200 placeholder-red-900 text-sm"
-          />
-          <button
-            type="button"
-            onclick="saveCityLocation()"
-            class="px-4 py-2.5 rounded-xl bg-red-950 hover:bg-red-900 border border-red-700 text-red-200 font-semibold text-sm transition cursor-pointer"
-          >
-            Set
-          </button>
+        <div class="field">
+          <label for="locLon">Longitude</label>
+          <input type="number" step="any" id="locLon" placeholder="74.99" />
         </div>
       </div>
-
-      <!-- Divider -->
-      <div class="flex items-center gap-2 my-3">
-        <div class="h-px bg-red-950 flex-1"></div>
-        <span class="text-[11px] uppercase tracking-widest text-red-800">Or Custom Coordinates</span>
-        <div class="h-px bg-red-950 flex-1"></div>
+      <div class="field">
+        <label for="locHeight">Height Correction (meters, chart ref)</label>
+        <input type="number" step="1" id="locHeight" value="0" />
       </div>
-
-      <!-- Option 3: Custom Lat/Lng -->
-      <div class="grid grid-cols-2 gap-2 mb-3">
-        <div>
-          <label for="lat-input" class="block text-xs text-red-400/80 mb-1">Latitude</label>
-          <input
-            type="number"
-            step="any"
-            id="lat-input"
-            placeholder="12.4996"
-            class="w-full px-3 py-2 rounded-xl bg-black border border-red-900 focus:border-red-500 outline-none text-red-200 placeholder-red-900 text-sm"
-          />
-        </div>
-        <div>
-          <label for="lng-input" class="block text-xs text-red-400/80 mb-1">Longitude</label>
-          <input
-            type="number"
-            step="any"
-            id="lng-input"
-            placeholder="74.9869"
-            class="w-full px-3 py-2 rounded-xl bg-black border border-red-900 focus:border-red-500 outline-none text-red-200 placeholder-red-900 text-sm"
-          />
-        </div>
+      <div class="modal-actions">
+        <button type="button" id="gpsBtn">Use GPS</button>
+        <button type="button" id="kasaragodBtn">Reset Kasaragod</button>
+        <button type="button" id="saveLocBtn">Save</button>
+        <button type="button" id="closeLocBtn">Cancel</button>
       </div>
-      <div class="mb-3">
-        <label for="custom-label-input" class="block text-xs text-red-400/80 mb-1">Location Name (Optional)</label>
-        <input
-          type="text"
-          id="custom-label-input"
-          placeholder="e.g. Home Mosque"
-          class="w-full px-3 py-2 rounded-xl bg-black border border-red-900 focus:border-red-500 outline-none text-red-200 placeholder-red-900 text-sm"
-        />
-      </div>
-      <button
-        type="button"
-        onclick="saveCustomCoords()"
-        class="w-full py-2.5 rounded-xl bg-red-950/70 hover:bg-red-900/70 border border-red-700 text-red-200 font-semibold text-sm transition cursor-pointer"
-      >
-        Save Coordinates
-      </button>
-
-      <!-- Inline Modal Feedback (No alert()) -->
-      <p id="modal-feedback" class="text-xs text-red-400 mt-3 min-h-[1rem] text-center"></p>
     </div>
   </div>
 
+  <div class="toast" id="toast">Link copied</div>
+
   <script>
-    // Default location: Kasaragod, Kerala, India
-    const DEFAULT_LOCATION = {
-      name: 'Kasaragod, Kerala, India',
-      lat: 12.4996,
-      lng: 74.9869
+    // Order: [Fajr, SunRise, Zuhr, Asar, Magrib, Isha] in 24h "HH:MM" (Shafi Fiqh; Hanafi Asar/Isha omitted).
+    // Seeded with sample dates from your Kasaragod chart; other dates fall back to AlAdhan API (school=0)
+    // until all 366 MM-DD entries are filled in.
+    const KASARAGOD_CHART_TIMINGS = {
+      "01-01": ["05:27", "06:52", "12:36", "15:51", "18:16", "19:32"],
+      "01-15": ["05:31", "06:55", "12:42", "15:58", "18:25", "19:40"],
+      "02-01": ["05:34", "06:55", "12:46", "16:04", "18:33", "19:45"],
+      "02-29": ["05:27", "06:46", "12:44", "16:03", "18:40", "19:58"],
+      "03-01": ["05:27", "06:46", "12:44", "16:03", "18:40", "19:50"],
+      "04-01": ["05:08", "06:27", "12:36", "15:48", "18:42", "19:52"],
+      "05-01": ["04:49", "06:10", "12:29", "15:38", "18:45", "19:58"],
+      "06-01": ["04:37", "06:04", "12:30", "15:52", "18:53", "20:09"],
+      "07-01": ["04:41", "06:09", "12:36", "16:00", "19:00", "20:17"],
+      "08-01": ["04:52", "06:17", "12:38", "15:53", "18:57", "20:11"],
+      "09-01": ["05:00", "06:20", "12:32", "15:41", "18:41", "19:52"],
+      "10-01": ["05:01", "06:19", "12:22", "15:39", "18:20", "19:30"],
+      "11-01": ["05:03", "06:23", "12:16", "15:34", "18:04", "19:17"],
+      "12-01": ["05:11", "06:35", "12:22", "15:37", "18:03", "19:18"],
+      "12-23": ["05:22", "06:47", "12:31", "15:46", "18:12", "19:28"]
     };
 
-    const STORAGE_KEY = 'digital_prayer_clock_location_v1';
-    const PRAYER_ORDER = [
-      { key: 'Fajr', apiKey: 'Fajr' },
-      { key: 'SunRise', apiKey: 'Sunrise' },
-      { key: 'Zuhr', apiKey: 'Dhuhr' },
-      { key: 'Asar', apiKey: 'Asr' },
-      { key: 'Magrib', apiKey: 'Maghrib' },
-      { key: 'Isha', apiKey: 'Isha' }
+    const PRAYER_KEYS = [
+      { key: "Fajr", label: "Fajr" },
+      { key: "SunRise", label: "SunRise" },
+      { key: "Zuhr", label: "Zuhr" },
+      { key: "Asar", label: "Asar" },
+      { key: "Magrib", label: "Magrib" },
+      { key: "Isha", label: "Isha" }
     ];
 
-    let activeLocation = loadSavedLocation();
-    let prayerTimes24 = {}; // Stores "HH:MM" 24-hour strings from AlAdhan API
-    let lastFetchedDateStr = '';
+    const DEFAULT_LOC = { name: "Kasaragod", lat: 12.50, lon: 74.99, heightM: 0 };
+    const STORAGE_KEY = "prayer_clock_loc_v1";
 
-    // Load saved location from localStorage
-    function loadSavedLocation() {
+    function loadLoc() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-            return parsed;
-          }
+        const params = new URLSearchParams(window.location.search);
+        const qLat = parseFloat(params.get("lat"));
+        const qLon = parseFloat(params.get("lon"));
+        if (!Number.isNaN(qLat) && !Number.isNaN(qLon)) {
+          return {
+            name: (params.get("loc") || "Shared Location").slice(0, 60),
+            lat: qLat,
+            lon: qLon,
+            heightM: parseFloat(params.get("h")) || 0
+          };
         }
-      } catch (e) {
-        console.warn('Could not read saved location:', e);
-      }
-      return { ...DEFAULT_LOCATION };
-    }
-
-    // Persist location to localStorage
-    function saveLocation(loc) {
-      activeLocation = loc;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
-      } catch (e) {
-        console.warn('Could not save location:', e);
-      }
-      updateLocationUI();
-    }
-
-    function updateLocationUI() {
-      document.getElementById('location-display').textContent = activeLocation.name || 'Custom Location';
-      const latDir = activeLocation.lat >= 0 ? 'N' : 'S';
-      const lngDir = activeLocation.lng >= 0 ? 'E' : 'W';
-      document.getElementById('coords-display').textContent =
-        `${Math.abs(activeLocation.lat).toFixed(4)}° ${latDir}, ${Math.abs(activeLocation.lng).toFixed(4)}° ${lngDir}`;
-    }
-
-    // Convert "HH:MM" (24h) to 12-hour LED display format e.g. "05:18 AM"
-    function formatTo12Hour(time24) {
-      if (!time24) return '--:--';
-      const clean = time24.split(' ')[0]; // strip timezone suffix if present
-      const [hStr, mStr] = clean.split(':');
-      let h = parseInt(hStr, 10);
-      const m = mStr || '00';
-      if (isNaN(h)) return '--:--';
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      h = h % 12 || 12;
-      return `${String(h).padStart(2, '0')}:${m} <span class="text-sm sm:text-base led-mono">${ampm}</span>`;
-    }
-
-    // Fetch prayer times from AlAdhan API using Shafi Fiqh (school=0) and MWL (method=3)
-    async function fetchPrayerTimes() {
-      const statusEl = document.getElementById('status-msg');
-      statusEl.textContent = 'Updating Shafi Fiqh timings...';
-
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      lastFetchedDateStr = `${yyyy}-${mm}-${dd}`;
-
-      const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${encodeURIComponent(activeLocation.lat)}&longitude=${encodeURIComponent(activeLocation.lng)}&method=3&school=0`;
+      } catch (_) {}
 
       try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (raw && typeof raw.lat === "number" && typeof raw.lon === "number") {
+          return { ...DEFAULT_LOC, ...raw };
+        }
+      } catch (_) {}
+      return { ...DEFAULT_LOC };
+    }
+
+    let state = {
+      loc: loadLoc(),
+      use12h: true,
+      timings: null,
+      source: ""
+    };
+
+    function saveLoc(loc, syncUrl = true) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(loc)); } catch (_) {}
+      if (syncUrl) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("loc", loc.name);
+          url.searchParams.set("lat", loc.lat.toFixed(4));
+          url.searchParams.set("lon", loc.lon.toFixed(4));
+          url.searchParams.set("h", String(loc.heightM || 0));
+          window.history.replaceState({}, "", url.toString());
+        } catch (_) {}
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function isKasaragodChart(loc) {
+      const n = String(loc.name || "").toLowerCase();
+      const near = Math.abs(loc.lat - 12.50) < 0.35 && Math.abs(loc.lon - 74.99) < 0.35;
+      return near || n.includes("kasaragod") || n.includes("chembirika") || n.includes("thekkil");
+    }
+
+    function heightCorrectionMinutes(meters) {
+      const m = Number(meters) || 0;
+      if (m >= 500) return 3.8;
+      if (m >= 200) return 2.3;
+      if (m >= 100) return 1.5;
+      if (m >= 50) return 1.1;
+      if (m >= 20) return 0.7;
+      if (m >= 10) return 0.5;
+      if (m >= 5) return 0.4;
+      if (m >= 2) return 0.2;
+      return 0;
+    }
+
+    function addMinutesToHHMM(hhmm, deltaMin) {
+      const [h, m] = hhmm.split(":").map(Number);
+      const total = Math.round(h * 60 + m + deltaMin);
+      const wrapped = ((total % 1440) + 1440) % 1440;
+      return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
+    }
+
+    function formatDisplayTime(hhmm) {
+      const [h, m] = hhmm.split(":").map(Number);
+      if (!state.use12h) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      const suffix = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${String(m).padStart(2, "0")} ${suffix}`; }  function mmddKey(dateObj) { return `${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`; }  async function fetchTimings() { const now = new Date(); const delta = heightCorrectionMinutes(state.loc.heightM); const key = mmddKey(now);  if (isKasaragodChart(state.loc) && KASARAGOD_CHART_TIMINGS[key]) { const [f, sr, z, a, mg, is] = KASARAGOD_CHART_TIMINGS[key]; state.timings = { Fajr: addMinutesToHHMM(f, -delta), SunRise: addMinutesToHHMM(sr, -delta), Zuhr: z, Asar: a, Magrib: addMinutesToHHMM(mg, delta), Isha: addMinutesToHHMM(is, delta) }; state.source = "Kasaragod Chart (Shafi)"; renderCards(); return; }  try { const ts = Math.floor(now.getTime() / 1000); const url = `https://api.aladhan.com/v1/timings/${ts}?latitude=${state.loc.lat}&longitude=${state.loc.lon}&method=1&school=0`;
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`API error (${res.status})`);
         const json = await res.json();
-        if (!json || !json.data || !json.data.timings) throw new Error('Invalid API response');
-
-        const timings = json.data.timings;
-        prayerTimes24 = {};
-
-        for (const p of PRAYER_ORDER) {
-          const rawVal = (timings[p.apiKey] || '').split(' ')[0];
-          prayerTimes24[p.key] = rawVal;
-          const timeEl = document.getElementById(`time-${p.key}`);
-          if (timeEl) {
-            timeEl.innerHTML = formatTo12Hour(rawVal);
-          }
-        }
-
-        // Update Hijri date
-        const hijri = json.data.date && json.data.date.hijri;
-        if (hijri) {
-          document.getElementById('hijri-date').textContent =
-            `${hijri.day} ${hijri.month.en} ${hijri.year} AH`;
-        }
-
-        statusEl.textContent = 'Shafi Fiqh (Asr shadow factor 1) • Method: MWL';
-        updateNextPrayerAndCountdown();
-      } catch (err) {
-        statusEl.textContent = `Offline / Error loading timings: ${err.message}`;
+        const t = json.data.timings;
+        const clean = (s) => String(s || "").slice(0, 5);
+        state.timings = {
+          Fajr: addMinutesToHHMM(clean(t.Fajr), -delta),
+          SunRise: addMinutesToHHMM(clean(t.Sunrise), -delta),
+          Zuhr: clean(t.Dhuhr),
+          Asar: clean(t.Asr),
+          Magrib: addMinutesToHHMM(clean(t.Maghrib), delta),
+          Isha: addMinutesToHHMM(clean(t.Isha), delta)
+        };
+        state.source = "AlAdhan API (Shafi school=0)";
+      } catch (_) {
+        state.source = "Offline (add chart date or reconnect)";
       }
+      renderCards();
     }
 
-    // Parse "HH:MM" into a Date object for today (or tomorrow if dayOffset = 1)
-    function timeStrToDate(time24, dayOffset = 0) {
-      const [h, m] = time24.split(':').map(Number);
-      const d = new Date();
-      d.setDate(d.getDate() + dayOffset);
-      d.setHours(h, m, 0, 0);
-      return d;
+    function computeNextPrayer(now) {
+      if (!state.timings) return null;
+      const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+      for (const p of PRAYER_KEYS) {
+        const [h, m] = state.timings[p.key].split(":").map(Number);
+        const pMin = h * 60 + m;
+        if (pMin > nowMin) {
+          const diffSec = Math.round((pMin - nowMin) * 60);
+          return { key: p.key, label: p.label, diffSec };
+        }
+      }
+      return { key: "Fajr", label: "Fajr", diffSec: null };
     }
 
-    // Highlight next upcoming prayer and update live countdown
-    function updateNextPrayerAndCountdown() {
-      if (!prayerTimes24.Fajr) return;
-
+    function renderCards() {
       const now = new Date();
-      let nextPrayer = null;
-      let nextTime = null;
+      const next = computeNextPrayer(now);
+      const grid = document.getElementById("prayerGrid");
 
-      for (const p of PRAYER_ORDER) {
-        const tStr = prayerTimes24[p.key];
-        if (!tStr) continue;
-        const pDate = timeStrToDate(tStr, 0);
-        if (pDate > now) {
-          nextPrayer = p.key;
-          nextTime = pDate;
-          break;
-        }
-      }
+      document.getElementById("locTitle").textContent = `${state.loc.name} (${state.loc.lat.toFixed(2)}, ${state.loc.lon.toFixed(2)})`; document.getElementById("sourceInfo").textContent = `Source: ${state.source}`;
+      const corr = heightCorrectionMinutes(state.loc.heightM);
+      document.getElementById("noteInfo").textContent = `Height correction: ${state.loc.heightM}m (${corr.toFixed(1)} min)`;
 
-      // If all prayers today have passed, next is tomorrow's Fajr
-      if (!nextPrayer) {
-        nextPrayer = 'Fajr';
-        nextTime = timeStrToDate(prayerTimes24.Fajr, 1);
-      }
-
-      // Highlight the active card
-      for (const p of PRAYER_ORDER) {
-        const card = document.getElementById(`card-${p.key}`);
-        if (!card) continue;
-        const badge = card.querySelector('.next-badge');
-        if (p.key === nextPrayer) {
-          card.classList.add('next-prayer');
-          if (badge) badge.classList.remove('hidden');
-        } else {
-          card.classList.remove('next-prayer');
-          if (badge) badge.classList.add('hidden');
-        }
-      }
-
-      // Countdown calculation
-      const diffMs = Math.max(0, nextTime - now);
-      const totalSec = Math.floor(diffMs / 1000);
-      const hrs = Math.floor(totalSec / 3600);
-      const mins = Math.floor((totalSec % 3600) / 60);
-      const secs = totalSec % 60;
-
-      document.getElementById('next-prayer-name').textContent = nextPrayer;
-      document.getElementById('next-prayer-countdown').textContent =
-        `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      grid.innerHTML = PRAYER_KEYS.map((p) => {
+        const raw = state.timings ? state.timings[p.key] : "--:--";
+        const isNext = next && next.key === p.key;
+        const badge = p.key === "SunRise"
+          ? (isNext ? "SUNRISE · NEXT" : "SUNRISE")
+          : (isNext ? "NEXT PRAYER" : "SHAFI");
+        return `
+          <div class="card \${isNext ? "next" : ""}">
+            <div class="prayer-name">\${p.label}</div>
+            <div class="prayer-time">\${raw === "--:--" ? "--:--" : formatDisplayTime(raw)}</div>
+            <div class="badge">\${badge}</div>
+          </div>
+        `;
+      }).join("");
     }
 
-    // Live Digital Clock tick (runs every 1 second)
-    function tickClock() {
+    function tick() {
       const now = new Date();
-      let h = now.getHours();
-      const m = now.getMinutes();
-      const s = now.getSeconds();
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      h = h % 12 || 12;
-
-      document.getElementById('clock-hh').textContent = String(h).padStart(2, '0');
-      document.getElementById('clock-mm').textContent = String(m).padStart(2, '0');
-      document.getElementById('clock-ss').textContent = String(s).padStart(2, '0');
-      document.getElementById('clock-ampm').textContent = ampm;
-
-      // Gregorian date
-      document.getElementById('gregorian-date').textContent = now.toLocaleDateString('en-US', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
+      document.getElementById("liveClock").textContent = now.toLocaleTimeString([], {
+        hour12: state.use12h,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      document.getElementById("dateLine").textContent = now.toLocaleDateString([], {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
       });
 
-      // Automatically re-fetch when the date rolls over at midnight
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      if (lastFetchedDateStr && todayStr !== lastFetchedDateStr) {
-        fetchPrayerTimes();
+      const next = computeNextPrayer(now);
+      if (next && next.diffSec !== null) {
+        const hrs = Math.floor(next.diffSec / 3600);
+        const mins = Math.floor((next.diffSec % 3600) / 60);
+        const secs = next.diffSec % 60;
+        document.getElementById("countdownLine").textContent =
+          `Next: ${next.label} in${hrs}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
+      } else {
+        document.getElementById("countdownLine").textContent = "Next: Fajr (tomorrow)";
       }
-
-      updateNextPrayerAndCountdown();
     }
 
-    // Modal controls
-    function openLocationModal() {
-      document.getElementById('modal-feedback').textContent = '';
-      document.getElementById('lat-input').value = activeLocation.lat;
-      document.getElementById('lng-input').value = activeLocation.lng;
-      document.getElementById('location-modal').classList.remove('hidden');
-    }
-
-    function closeLocationModal() {
-      document.getElementById('location-modal').classList.add('hidden');
-    }
-
-    // Use browser / Android WebView GPS
-    function useCurrentGPS() {
-      const fb = document.getElementById('modal-feedback');
-      if (!navigator.geolocation) {
-        fb.textContent = 'Geolocation is not supported by this browser.';
-        return;
-      }
-      fb.textContent = 'Detecting GPS location...';
+    // Modal & Share wiring
+    const modal = document.getElementById("locModal");
+    document.getElementById("locBtn").onclick = () => {
+      document.getElementById("locName").value = state.loc.name;
+      document.getElementById("locLat").value = state.loc.lat;
+      document.getElementById("locLon").value = state.loc.lon;
+      document.getElementById("locHeight").value = state.loc.heightM || 0;
+      modal.classList.add("open");
+    };
+    document.getElementById("closeLocBtn").onclick = () => modal.classList.remove("open");
+    document.getElementById("kasaragodBtn").onclick = () => {
+      state.loc = { ...DEFAULT_LOC };
+      saveLoc(state.loc);
+      modal.classList.remove("open");
+      fetchTimings();
+    };
+    document.getElementById("gpsBtn").onclick = () => {
+      if (!navigator.geolocation) return alert("Geolocation not supported");
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          let label = `GPS (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
-
-          // Reverse-geocode city name nicely (optional, fails gracefully)
-          try {
-            const gRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-            if (gRes.ok) {
-              const gJson = await gRes.json();
-              const addr = gJson.address || {};
-              const city = addr.city || addr.town || addr.village || addr.county || '';
-              const state = addr.state || '';
-              if (city || state) label = [city, state].filter(Boolean).join(', ');
-            }
-          } catch (_) {}
-
-          saveLocation({ name: label, lat, lng });
-          closeLocationModal();
-          fetchPrayerTimes();
+        (pos) => {
+          document.getElementById("locLat").value = pos.coords.latitude.toFixed(4);
+          document.getElementById("locLon").value = pos.coords.longitude.toFixed(4);
+          if (!document.getElementById("locName").value.trim()) {
+            document.getElementById("locName").value = "GPS Location";
+          }
         },
-        (err) => {
-          fb.textContent = `GPS error: ${err.message}`;
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
+        (err) => alert("GPS error: " + err.message)
       );
-    }
-
-    // Search city/place name via OpenStreetMap Nominatim
-    async function saveCityLocation() {
-      const cityInput = document.getElementById('city-input');
-      const query = cityInput.value.trim();
-      const fb = document.getElementById('modal-feedback');
-      if (!query) {
-        fb.textContent = 'Please enter a city or place name.';
-        return;
-      }
-      fb.textContent = 'Searching location...';
+    };
+    document.getElementById("saveLocBtn").onclick = () => {
+      const name = document.getElementById("locName").value.trim() || "Custom Location";
+      const lat = parseFloat(document.getElementById("locLat").value);
+      const lon = parseFloat(document.getElementById("locLon").value);
+      const heightM = parseFloat(document.getElementById("locHeight").value) || 0;
+      if (Number.isNaN(lat) || Number.isNaN(lon)) return alert("Enter valid latitude and longitude");
+      state.loc = { name, lat, lon, heightM };
+      saveLoc(state.loc);
+      modal.classList.remove("open");
+      fetchTimings();
+    };
+    document.getElementById("fmtBtn").onclick = () => {
+      state.use12h = !state.use12h;
+      renderCards();
+      tick();
+    };
+    document.getElementById("shareBtn").onclick = async () => {
+      saveLoc(state.loc, true);
+      const shareUrl = window.location.href;
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
-        if (!res.ok) throw new Error('Search service unavailable');
-        const data = await res.json();
-        if (!data || !data.length) {
-          fb.textContent = 'Place not found. Try adding state or country.';
-          return;
-        }
-        const lat = parseFloat(data[0].lat);
-        const lng = parseFloat(data[0].lon);
-        const shortName = data[0].display_name.split(',').slice(0, 3).join(',').trim();
-
-        saveLocation({ name: shortName, lat, lng });
-        cityInput.value = '';
-        closeLocationModal();
-        fetchPrayerTimes();
-      } catch (err) {
-        fb.textContent = `Error: ${err.message}`;
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("Shareable HTTPS link copied");
+      } catch (_) {
+        prompt("Copy this link:", shareUrl);
       }
-    }
+    };
 
-    // Save custom latitude / longitude
-    function saveCustomCoords() {
-      const lat = parseFloat(document.getElementById('lat-input').value);
-      const lng = parseFloat(document.getElementById('lng-input').value);
-      const label = document.getElementById('custom-label-input').value.trim();
-      const fb = document.getElementById('modal-feedback');
-
-      if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        fb.textContent = 'Enter valid Latitude (-90 to 90) and Longitude (-180 to 180).';
-        return;
-      }
-
-      saveLocation({
-        name: label || `Custom (${lat.toFixed(2)}, ${lng.toFixed(2)})`,
-        lat,
-        lng
-      });
-      closeLocationModal();
-      fetchPrayerTimes();
-    }
-
-    // Close modal when tapping backdrop
-    document.getElementById('location-modal').addEventListener('click', (e) => {
-      if (e.target.id === 'location-modal') closeLocationModal();
-    });
-
-    // Allow Enter key in city search
-    document.getElementById('city-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') saveCityLocation();
-    });
-
-    // Boot
-    window.addEventListener('DOMContentLoaded', () => {
-      updateLocationUI();
-      tickClock();
-      setInterval(tickClock, 1000);
-      fetchPrayerTimes();
-    });
+    tick();
+    fetchTimings();
+    setInterval(tick, 1000);
+    setInterval(renderCards, 30000);
   </script>
 </body>
 </html>
