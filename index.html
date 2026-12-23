@@ -309,8 +309,7 @@
 
   <script>
     // Order: [Fajr, SunRise, Zuhr, Asar, Magrib, Isha] in 24h "HH:MM" (Shafi Fiqh; Hanafi Asar/Isha omitted).
-    // Seeded with sample dates from your Kasaragod chart; other dates fall back to AlAdhan API (school=0)
-    // until all 366 MM-DD entries are filled in.
+    // Seeded with dates from your Kasaragod chart; other dates fall back to AlAdhan API (school=0).
     const KASARAGOD_CHART_TIMINGS = {
       "01-01": ["05:27", "06:52", "12:36", "15:51", "18:16", "19:32"],
       "01-15": ["05:31", "06:55", "12:42", "15:58", "18:25", "19:40"],
@@ -359,20 +358,21 @@
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
         if (raw && typeof raw.lat === "number" && typeof raw.lon === "number") {
-          return { ...DEFAULT_LOC, ...raw };
+          return Object.assign({}, DEFAULT_LOC, raw);
         }
       } catch (_) {}
-      return { ...DEFAULT_LOC };
+      return Object.assign({}, DEFAULT_LOC);
     }
 
-    let state = {
+    const state = {
       loc: loadLoc(),
       use12h: true,
       timings: null,
-      source: ""
+      source: "Loading..."
     };
 
-    function saveLoc(loc, syncUrl = true) {
+    function saveLoc(loc, syncUrl) {
+      if (syncUrl === undefined) syncUrl = true;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(loc)); } catch (_) {}
       if (syncUrl) {
         try {
@@ -391,13 +391,13 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+      window._toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2000);
     }
 
     function isKasaragodChart(loc) {
       const n = String(loc.name || "").toLowerCase();
       const near = Math.abs(loc.lat - 12.50) < 0.35 && Math.abs(loc.lon - 74.99) < 0.35;
-      return near || n.includes("kasaragod") || n.includes("chembirika") || n.includes("thekkil");
+      return near || n.indexOf("kasaragod") !== -1 || n.indexOf("chembirika") !== -1 || n.indexOf("thekkil") !== -1;
     }
 
     function heightCorrectionMinutes(meters) {
@@ -414,22 +414,58 @@
     }
 
     function addMinutesToHHMM(hhmm, deltaMin) {
-      const [h, m] = hhmm.split(":").map(Number);
+      const parts = String(hhmm || "00:00").split(":");
+      const h = Number(parts[0]) || 0;
+      const m = Number(parts[1]) || 0;
       const total = Math.round(h * 60 + m + deltaMin);
       const wrapped = ((total % 1440) + 1440) % 1440;
-      return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
+      return String(Math.floor(wrapped / 60)).padStart(2, "0") + ":" + String(wrapped % 60).padStart(2, "0");
     }
 
     function formatDisplayTime(hhmm) {
-      const [h, m] = hhmm.split(":").map(Number);
-      if (!state.use12h) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      const parts = String(hhmm || "00:00").split(":");
+      const h = Number(parts[0]) || 0;
+      const m = Number(parts[1]) || 0;
+      if (!state.use12h) return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
       const suffix = h >= 12 ? "PM" : "AM";
       const h12 = h % 12 === 0 ? 12 : h % 12;
-      return `${h12}:${String(m).padStart(2, "0")} ${suffix}`; }  function mmddKey(dateObj) { return `${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`; }  async function fetchTimings() { const now = new Date(); const delta = heightCorrectionMinutes(state.loc.heightM); const key = mmddKey(now);  if (isKasaragodChart(state.loc) && KASARAGOD_CHART_TIMINGS[key]) { const [f, sr, z, a, mg, is] = KASARAGOD_CHART_TIMINGS[key]; state.timings = { Fajr: addMinutesToHHMM(f, -delta), SunRise: addMinutesToHHMM(sr, -delta), Zuhr: z, Asar: a, Magrib: addMinutesToHHMM(mg, delta), Isha: addMinutesToHHMM(is, delta) }; state.source = "Kasaragod Chart (Shafi)"; renderCards(); return; }  try { const ts = Math.floor(now.getTime() / 1000); const url = `https://api.aladhan.com/v1/timings/${ts}?latitude=${state.loc.lat}&longitude=${state.loc.lon}&method=1&school=0`;
+      return h12 + ":" + String(m).padStart(2, "0") + " " + suffix;
+    }
+
+    function mmddKey(dateObj) {
+      return String(dateObj.getMonth() + 1).padStart(2, "0") + "-" + String(dateObj.getDate()).padStart(2, "0");
+    }
+
+    async function fetchTimings() {
+      const now = new Date();
+      const delta = heightCorrectionMinutes(state.loc.heightM);
+      const key = mmddKey(now);
+
+      if (isKasaragodChart(state.loc) && KASARAGOD_CHART_TIMINGS[key]) {
+        const row = KASARAGOD_CHART_TIMINGS[key];
+        state.timings = {
+          Fajr: addMinutesToHHMM(row[0], -delta),
+          SunRise: addMinutesToHHMM(row[1], -delta),
+          Zuhr: row[2],
+          Asar: row[3],
+          Magrib: addMinutesToHHMM(row[4], delta),
+          Isha: addMinutesToHHMM(row[5], delta)
+        };
+        state.source = "Kasaragod Chart (Shafi)";
+        renderCards();
+        return;
+      }
+
+      try {
+        const ts = Math.floor(now.getTime() / 1000);
+        const url = "https://api.aladhan.com/v1/timings/" + ts +
+          "?latitude=" + encodeURIComponent(state.loc.lat) +
+          "&longitude=" + encodeURIComponent(state.loc.lon) +
+          "&method=1&school=0";
         const res = await fetch(url);
         const json = await res.json();
         const t = json.data.timings;
-        const clean = (s) => String(s || "").slice(0, 5);
+        const clean = function (s) { return String(s || "").slice(0, 5); };
         state.timings = {
           Fajr: addMinutesToHHMM(clean(t.Fajr), -delta),
           SunRise: addMinutesToHHMM(clean(t.Sunrise), -delta),
@@ -448,12 +484,14 @@
     function computeNextPrayer(now) {
       if (!state.timings) return null;
       const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-      for (const p of PRAYER_KEYS) {
-        const [h, m] = state.timings[p.key].split(":").map(Number);
-        const pMin = h * 60 + m;
+      for (let i = 0; i < PRAYER_KEYS.length; i++) {
+        const p = PRAYER_KEYS[i];
+        const t = state.timings[p.key];
+        if (!t || t === "--:--") continue;
+        const parts = t.split(":");
+        const pMin = Number(parts[0]) * 60 + Number(parts[1]);
         if (pMin > nowMin) {
-          const diffSec = Math.round((pMin - nowMin) * 60);
-          return { key: p.key, label: p.label, diffSec };
+          return { key: p.key, label: p.label, diffSec: Math.round((pMin - nowMin) * 60) };
         }
       }
       return { key: "Fajr", label: "Fajr", diffSec: null };
@@ -464,23 +502,26 @@
       const next = computeNextPrayer(now);
       const grid = document.getElementById("prayerGrid");
 
-      document.getElementById("locTitle").textContent = `${state.loc.name} (${state.loc.lat.toFixed(2)}, ${state.loc.lon.toFixed(2)})`; document.getElementById("sourceInfo").textContent = `Source: ${state.source}`;
+      document.getElementById("locTitle").textContent =
+        state.loc.name + " (" + state.loc.lat.toFixed(2) + ", " + state.loc.lon.toFixed(2) + ")";
+      document.getElementById("sourceInfo").textContent = "Source: " + state.source;
       const corr = heightCorrectionMinutes(state.loc.heightM);
-      document.getElementById("noteInfo").textContent = `Height correction: ${state.loc.heightM}m (${corr.toFixed(1)} min)`;
+      document.getElementById("noteInfo").textContent =
+        "Height correction: " + (state.loc.heightM || 0) + "m (" + corr.toFixed(1) + " min)";
 
-      grid.innerHTML = PRAYER_KEYS.map((p) => {
+      grid.innerHTML = PRAYER_KEYS.map(function (p) {
         const raw = state.timings ? state.timings[p.key] : "--:--";
-        const isNext = next && next.key === p.key;
+        const isNext = !!(next && next.key === p.key);
         const badge = p.key === "SunRise"
           ? (isNext ? "SUNRISE · NEXT" : "SUNRISE")
           : (isNext ? "NEXT PRAYER" : "SHAFI");
-        return `
-          <div class="card \${isNext ? "next" : ""}">
-            <div class="prayer-name">\${p.label}</div>
-            <div class="prayer-time">\${raw === "--:--" ? "--:--" : formatDisplayTime(raw)}</div>
-            <div class="badge">\${badge}</div>
-          </div>
-        `;
+        const formatted = (!raw || raw === "--:--") ? "--:--" : formatDisplayTime(raw);
+
+        return '<div class="card ' + (isNext ? "next" : "") + '">' +
+          '<div class="prayer-name">' + p.label + "</div>" +
+          '<div class="prayer-time">' + formatted + "</div>" +
+          '<div class="badge">' + badge + "</div>" +
+          "</div>";
       }).join("");
     }
 
@@ -505,58 +546,58 @@
         const mins = Math.floor((next.diffSec % 3600) / 60);
         const secs = next.diffSec % 60;
         document.getElementById("countdownLine").textContent =
-          `Next: ${next.label} in${hrs}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
+          "Next: " + next.label + " in " + hrs + "h " +
+          String(mins).padStart(2, "0") + "m " + String(secs).padStart(2, "0") + "s";
       } else {
         document.getElementById("countdownLine").textContent = "Next: Fajr (tomorrow)";
       }
     }
 
-    // Modal & Share wiring
     const modal = document.getElementById("locModal");
-    document.getElementById("locBtn").onclick = () => {
+    document.getElementById("locBtn").onclick = function () {
       document.getElementById("locName").value = state.loc.name;
       document.getElementById("locLat").value = state.loc.lat;
       document.getElementById("locLon").value = state.loc.lon;
       document.getElementById("locHeight").value = state.loc.heightM || 0;
       modal.classList.add("open");
     };
-    document.getElementById("closeLocBtn").onclick = () => modal.classList.remove("open");
-    document.getElementById("kasaragodBtn").onclick = () => {
-      state.loc = { ...DEFAULT_LOC };
-      saveLoc(state.loc);
+    document.getElementById("closeLocBtn").onclick = function () { modal.classList.remove("open"); };
+    document.getElementById("kasaragodBtn").onclick = function () {
+      state.loc = Object.assign({}, DEFAULT_LOC);
+      saveLoc(state.loc, true);
       modal.classList.remove("open");
       fetchTimings();
     };
-    document.getElementById("gpsBtn").onclick = () => {
+    document.getElementById("gpsBtn").onclick = function () {
       if (!navigator.geolocation) return alert("Geolocation not supported");
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
+        function (pos) {
           document.getElementById("locLat").value = pos.coords.latitude.toFixed(4);
           document.getElementById("locLon").value = pos.coords.longitude.toFixed(4);
           if (!document.getElementById("locName").value.trim()) {
             document.getElementById("locName").value = "GPS Location";
           }
         },
-        (err) => alert("GPS error: " + err.message)
+        function (err) { alert("GPS error: " + err.message); }
       );
     };
-    document.getElementById("saveLocBtn").onclick = () => {
+    document.getElementById("saveLocBtn").onclick = function () {
       const name = document.getElementById("locName").value.trim() || "Custom Location";
       const lat = parseFloat(document.getElementById("locLat").value);
       const lon = parseFloat(document.getElementById("locLon").value);
       const heightM = parseFloat(document.getElementById("locHeight").value) || 0;
       if (Number.isNaN(lat) || Number.isNaN(lon)) return alert("Enter valid latitude and longitude");
-      state.loc = { name, lat, lon, heightM };
-      saveLoc(state.loc);
+      state.loc = { name: name, lat: lat, lon: lon, heightM: heightM };
+      saveLoc(state.loc, true);
       modal.classList.remove("open");
       fetchTimings();
     };
-    document.getElementById("fmtBtn").onclick = () => {
+    document.getElementById("fmtBtn").onclick = function () {
       state.use12h = !state.use12h;
       renderCards();
       tick();
     };
-    document.getElementById("shareBtn").onclick = async () => {
+    document.getElementById("shareBtn").onclick = async function () {
       saveLoc(state.loc, true);
       const shareUrl = window.location.href;
       try {
@@ -567,6 +608,7 @@
       }
     };
 
+    renderCards();
     tick();
     fetchTimings();
     setInterval(tick, 1000);
